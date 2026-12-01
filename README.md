@@ -109,11 +109,11 @@ void loop() {
 
 **1. Setup page on my phone**
 
-![Setup page on phone](setup-page.jpg)
+![Setup page on phone](images/setup-page.jpg)
 
 **2. Serial Monitor showing the connected state and IP address**
 
-![Serial Monitor connected](serial-monitor.png)
+![Serial Monitor connected](images/serial-monitor.PNG)
 
 ## Why did the board connect to a different network without a code change?
 
@@ -126,4 +126,4 @@ The Wi-Fi name and password are not written in the code, because WiFiManager col
 | `README.md` | This report |
 | `wifi_manager.ino` | Arduino sketch |
 | `setup-page.jpg` | Screenshot of the setup page on the phone |
-| `serial-monitor.png` | Screenshot of the Serial Monitor with the IP address |
+| `serial-monitor.PNG` | Screenshot of the Serial Monitor with the IP address |
