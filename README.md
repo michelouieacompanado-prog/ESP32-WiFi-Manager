@@ -1,90 +1,129 @@
-# Laboratory Activity 9: ESP32 Wi-Fi Manager (Individual)
+# ESP32 Wi-Fi Manager
+
+![Board](https://img.shields.io/badge/Board-ESP32%20Dev%20Module-blue)
+![IDE](https://img.shields.io/badge/IDE-Arduino%202.3.11-00979D)
+![Core](https://img.shields.io/badge/ESP32%20Core-3.3.12-red)
+![Library](https://img.shields.io/badge/Library-WiFiManager%20(tzapu)-orange)
+![Language](https://img.shields.io/badge/Language-C%2B%2B-blueviolet)
+![Wi-Fi](https://img.shields.io/badge/Wi--Fi-2.4%20GHz-green)
+![Tasks](https://img.shields.io/badge/Practice%20Tasks-4%2F4%20Done-brightgreen)
+
+**Course:** BCA188
 
 **Name:** Miche Louie B. Acompañado
 
 **Assigned number:** 2022-3303
 
-**Course:** BCA188
-
 **Setup network name:** `BCA188-ESP32-2022-3303`
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Hardware and Software](#hardware-and-software)
+- [Code](#code)
+- [How It Works](#how-it-works)
+- [Results](#results)
+- [Screenshots](#screenshots)
+- [Why did the board connect to a different network without a code change?](#why-did-the-board-connect-to-a-different-network-without-a-code-change)
+- [Files](#files)
 
 ---
 
 ## Overview
 
-In this activity I set up WiFiManager on an ESP32 so the board can join different Wi-Fi networks without being reprogrammed. Instead of hard-coding an SSID and password in the sketch, the ESP32 starts its own setup network when it has no saved credentials. I connect to that network with my phone, open the setup page at `192.168.4.1`, and enter the details of the Wi-Fi I want the board to use.
+This project uses the **WiFiManager** library (by tzapu) so an ESP32 can join a Wi-Fi network without the network name or password being written in the code. On first start, or after a reset, the board creates its own setup network. The user connects to it with a phone, opens `192.168.4.1`, and enters the Wi-Fi details. The board saves them and connects.
 
-## Objectives
+## Hardware and Software
 
-- Set up WiFiManager on an ESP32.
-- Connect an ESP32 to different Wi-Fi networks without reprogramming.
+- ESP32 board (ESP32 Dev Module) and USB cable
+- Arduino IDE 2.3.11 with ESP32 board support (esp32 by Espressif, core 3.3.12)
+- WiFiManager library by tzapu
+- Phone and a 2.4 GHz Wi-Fi network (home router) plus a phone hotspot
 
-## Materials
+## Code
 
-- ESP32 board
-- USB cable
-- Computer with the Arduino IDE
-- WiFiManager library by tzapu (installed from Library Manager)
-- Phone
-- Two 2.4 GHz Wi-Fi networks (home router and phone hotspot)
+```cpp
+#include <WiFi.h>
+#include <WiFiManager.h>
 
-## Setup
+const char* AP_NAME = "BCA188-ESP32-2022-3303";  // setup network name
+const int BOOT_BTN = 0;                          // BOOT button is GPIO 0
 
-1. Installed ESP32 board support in the Arduino IDE.
-2. Installed the **WiFiManager** library (by tzapu) from Library Manager.
-3. Plugged the ESP32 into my computer with the USB cable.
-4. Selected the correct board and port in the Arduino IDE.
+WiFiManager wm;                                  // global so loop() can reset it
+unsigned long pressStart = 0;
 
-## Program
+void setup() {
+  Serial.begin(115200);
+  pinMode(BOOT_BTN, INPUT_PULLUP);
 
-I started from the class sketch (Example 3: Wi-Fi Manager) and made these changes:
+  wm.setConfigPortalTimeout(180);  // restart if setup isn't finished in 3 min
 
-- Changed the setup network name to `BCA188-ESP32-2022-3303`.
-- Added `wm.setConfigPortalTimeout(180);` before `wm.autoConnect()`. This restarts the board if nobody completes setup within 3 minutes, so a wrong password never leaves it stuck.
-- Added a BOOT button check in `loop()`: holding BOOT (GPIO 0) for 3 seconds runs `wm.resetSettings()` and restarts the board, which erases the saved Wi-Fi so the setup network appears again.
+  if (!wm.autoConnect(AP_NAME)) {
+    Serial.println("Connection failed");
+    delay(3000);
+    ESP.restart();
+  }
 
-The full sketch is in [`wifi_manager/wifi_manager.ino`](wifi_manager/wifi_manager.ino).
+  Serial.println("Connected!");
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+}
 
-## How to Use
+void loop() {
+  // Hold BOOT for 3 seconds to clear saved Wi-Fi settings
+  if (digitalRead(BOOT_BTN) == LOW) {
+    if (pressStart == 0) pressStart = millis();
+    if (millis() - pressStart >= 3000) {
+      Serial.println("Resetting saved settings...");
+      wm.resetSettings();
+      delay(500);
+      ESP.restart();
+    }
+  } else {
+    pressStart = 0;
+  }
+}
+```
 
-1. Upload the code to the ESP32.
-2. The ESP32 creates a Wi-Fi network called `BCA188-ESP32-2022-3303`.
-3. Connect to that network with my phone.
-4. Open `192.168.4.1` in the phone's browser.
-5. Choose my Wi-Fi network and enter its password.
-6. The ESP32 connects to the network, and the IP address is shown in the Serial Monitor.
+> The BOOT button handling was added for Task 2. The variable is named `BOOT_BTN` because the ESP32 core 3.x already defines `BOOT_PIN`.
 
-**IP address shown in the Serial Monitor:** <fill in, e.g., 192.168.1.x>
+## How It Works
 
-## Results Table
+1. `autoConnect()` tries the saved network first.
+2. If none is saved, or the connection fails, the board starts the access point `BCA188-ESP32-2022-3303` and the setup page at `192.168.4.1`.
+3. `setConfigPortalTimeout(180)` ends the setup page after 3 minutes. The board then prints `Connection failed` and restarts, so it never stays stuck.
+4. Once connected, the Serial Monitor prints `Connected!` and the board's IP address.
 
-| Task | What to do | What you observe |
-|------|------------|------------------|
-| 1. Wrong password | Enter a wrong password on the setup page. | <e.g., The board could not connect and the setup network `BCA188-ESP32-2022-3303` came back. If I did nothing, the board restarted after the 3-minute timeout.> |
-| 2. Reset settings | Hold the BOOT button for 3 seconds while the board is running. | <e.g., The Serial Monitor printed the reset message, the board restarted, and the setup network appeared again.> |
-| 3. Change the name | Change the network name, upload, and check your phone's Wi-Fi list. | <e.g., After uploading, the new network name appeared in my phone's Wi-Fi list and the old name was gone.> |
-| 4. Different network | Reset the board, then connect to your phone hotspot. | <e.g., I reset the board, entered my phone hotspot details on the setup page, and the board connected with a new IP address in the Serial Monitor.> |
+## Results
+
+| Task | What to do | What I observed |
+|---|---|---|
+| 1. Wrong password | Enter a wrong password on the setup page | After I saved a wrong password for `PLDTHOMEFIBRBu4FY`, the page said it was saving credentials and trying to connect. The Serial Monitor showed `Connecting to NEW AP` and then `[ERROR] Connect to new AP Failed`. The setup portal then timed out after 180 seconds, printed `Connection failed`, and the board restarted. |
+| 2. Reset settings | Hold the BOOT button for 3 seconds while the board is running | The Serial Monitor printed `Resetting saved settings...` and `SETTINGS ERASED`. The board restarted, reported `No wifi saved, skipping`, and started its setup network `BCA188-ESP32-2022-3303` at `192.168.4.1`. |
+| 3. Change the name | Change the network name, upload, and check the phone's Wi-Fi list | I changed `AP_NAME` to `BCA188-ESP32-2022-3303-TEST` and uploaded. The Serial Monitor showed `StartAP with SSID: BCA188-ESP32-2022-3303-TEST`, so the setup network used the new name. I changed it back afterward. |
+| 4. Different network | Reset the board, then connect to the phone hotspot | I reset the board and chose my phone hotspot `Redmi A3` on the setup page. The board connected with no code change and got the IP `10.153.31.152`, which is in a different range from my home network's `192.168.1.94`. |
 
 ## Screenshots
 
-**1. Setup page on my phone (`192.168.4.1`):**
+**1. Setup page on my phone**
 
-![Setup page on phone](setup-page.png)
+![Setup page on phone](setup-page.jpg)
 
-**2. Serial Monitor showing a connected state with an IP address:**
+**2. Serial Monitor showing the connected state and IP address**
 
 ![Serial Monitor connected](serial-monitor.png)
 
 ## Why did the board connect to a different network without a code change?
 
-WiFiManager stores the Wi-Fi credentials you enter on the setup page in the ESP32's flash memory instead of hard-coding them in the sketch, so resetting the board and entering new details at runtime lets it join any network without reprogramming.
+The Wi-Fi name and password are not written in the code, because WiFiManager collects them from the setup page at runtime and stores them in the board's flash memory, so choosing a different network changes the connection without re-uploading.
 
-## Notes and Troubleshooting
+## Files
 
-- The ESP32 only supports **2.4 GHz** Wi-Fi, so the home router and phone hotspot must both be on 2.4 GHz.
-- If the setup network does not appear, check that the board has no saved credentials (hold BOOT for 3 seconds to reset) and that the Serial Monitor baud rate is set to 115200.
-- The 180-second portal timeout means the board restarts and shows the setup network again if setup is not finished in time.
-
-## Conclusion
-
-This activity showed how WiFiManager makes an ESP32 flexible: the same uploaded code can join a home router, a phone hotspot, or any other 2.4 GHz network just by using the setup page. Combined with the portal timeout and the BOOT-button reset, the board can always recover from a wrong password or a change of network without being reprogrammed.
+| File | Description |
+|---|---|
+| `README.md` | This report |
+| `wifi_manager.ino` | Arduino sketch |
+| `setup-page.jpg` | Screenshot of the setup page on the phone |
+| `serial-monitor.png` | Screenshot of the Serial Monitor with the IP address |
